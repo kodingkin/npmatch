@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16.11-alpine
+    environment:
+      POSTGRES_USER: fixture
+      POSTGRES_PASSWORD: fixture
+      POSTGRES_DB: fixture
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fixture -d fixture"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  qdrant:
+    image: qdrant/qdrant:v1.16.2
+  provider:
+    image: npmatch-smoke-tools:local
+    build:
+      context: ../..
+      dockerfile: tests/smoke-search/Dockerfile.tools
+    command: ["python", "/fixture/provider.py"]
+  seed:
+    image: npmatch-smoke-seed:local
+    build:
+      context: ../..
+      dockerfile: tests/smoke-search/Dockerfile.seed
+    environment: &fixture-env
+      DATABASE_CONNECTION_STRING: postgresql://fixture:fixture@postgres:5432/fixture
+      QDRANT_URL: http://qdrant:6333
+      OPENAI_API_KEY: fixture-key
+      OPENAI_BASE_URL: http://provider:9000/v1
+      QDRANT_CLOUD_API_KEY: ""
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      ALL_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      all_proxy: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+  backend:
+    image: npmatch-smoke-backend:local
+    build:
+      context: ../../backend
+    environment:
+      <<: *fixture-env
+      ANALYTICS_TOKEN: fixture-token
+      ANALYTICS_SALT: fixture-salt
+      ALLOWED_ORIGINS: http://frontend:3000
+  frontend:
+    image: npmatch-smoke-frontend:local
+    build:
+      context: ../../frontend
+    environment:
+      API_URL: http://backend:8000
+      ANALYTICS_TOKEN: fixture-token
+  verify:
+    image: npmatch-smoke-tools:local
+    command: ["python", "/fixture/verify.py"]
+networks:
+  default:
+    internal: true
