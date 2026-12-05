@@ -1,73 +1,13 @@
-# npmatch - frontend
+# npmatch frontend
 
-Frontend for [npmatch](https://www.youtube.com/watch?v=dQw4w9WgXcQ)
+Next.js 16, TypeScript, HeroUI and Tailwind CSS frontend for [npmatch](../README.md). The browser uses a POST proxy and reads the streamed response with `fetch` and a `ReadableStream`.
 
-Next.js 15 · TypeScript · HeroUI · Tailwind CSS
-
-## Setup
+For prerequisites, local stores and full setup, see the [root guide](../README.md#local-setup). From the repository root, create `frontend/.env` with `API_URL=http://localhost:8000` for a host-run backend, or `API_URL=http://backend:8000` when the frontend runs in Compose. Set `ANALYTICS_TOKEN` to the same private value as the backend only when using the analytics dashboard. These are server-side variables.
 
 ```bash
-git clone https://github.com/kodingkin/npmatch
 cd frontend
-
-npm install
-cp .env.local.example .env.local
-
+npm ci
 npm run dev
 ```
 
-## Test
-
-```bash
-npm test
-```
-
-## Environment variables
-
-Create a `.env` file in `frontend/`:
-
-```
-NEXT_PUBLIC_API_URL=http://localhost:8000
-```
-
-## Project structure
-
-```
-src/
-  api/
-    search/
-      route.ts        # Route for the LLM search
-      health/
-        route.ts      # Route for health check on the backend API
-  app/
-    layout.tsx
-    page.tsx          # Main page - assembles all components
-    globals.css       # Tailwind base + custom animations/prose
-  components/
-    SearchForm.tsx    # Textarea, framework selector, priority chips, submit
-    PackageCard.tsx   # Package card + skeleton version
-    LlmPanel.tsx      # Streaming markdown panel with HeroUI Spinner
-    StatusStates.tsx  # EmptyState + ErrorState
-  hooks/
-    useSearch.ts      # All SSE streaming logic, search state machine
-  types/
-    index.ts          # Shared types, constants
-```
-
-## HeroUI components used
-
-- `Button` - submit + retry/reset actions
-- `Textarea` - main query input
-- `Select` - framework selector
-- `Chip` - priority tag toggles
-- `Card` - package cards, LLM panel, status states
-- `Spinner` - HeroUI dark-themed spinner, used in loading states and section headers
-- `Link` - npm URL links
-- `Divider` - section separator
-
-## SSE streaming notes
-
-`EventSource` is not used because it doesn't support POST requests.
-The hook uses `fetch` + `ReadableStream` reader directly.
-
-Chunk batching: SSE chunks from the backend may arrive batched in a single `read()`.
+Open http://localhost:3000. Other checks: `npm test`, `npm run lint`, and `npm run build`. See the [search API](../README.md#search-api) for stream semantics.

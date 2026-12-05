@@ -1,237 +1,96 @@
-# 📦 npmatch
+# npmatch
 
-> Find the right npm package - describe what you need, get AI-powered recommendations grounded in real registry data.
+Describe a JavaScript development task and get npm package candidates with a streamed AI-generated explanation. The index is a snapshot, not the entire npm registry.
 
-**[Live Demo](https://npmatch.vercel.app/)** · **[Backend API](https://npmatch-backend.vercel.app/redoc)**
+[Demo](https://npmatch.vercel.app/) · [Backend API documentation](https://npmatch-backend.vercel.app/redoc) · [Repository](https://github.com/kodingkin/npmatch)
 
-## ✨ What it does
+## How search works
 
-Searching npm is painful. `npmatch` lets you describe what you're trying to build in plain English, and returns ranked package recommendations with tradeoff explanations - powered by semantic search over real npm data and streamed LLM synthesis.
+The browser posts to the Next.js `/api/search` proxy, which forwards to FastAPI. The backend concurrently embeds the query using `text-embedding-3-small` and searches Qdrant, while searching PostgreSQL full text. Each returns up to 20 names; reciprocal rank fusion selects up to six, and PostgreSQL supplies their metadata. The server emits package cards first, then streams GPT-4o text.
 
-- 🔍 **Semantic search** - finds packages by meaning, not just keywords
-- ⚡ **Streaming UX** - recommendations stream in token by token as they're generated
-- 📊 **Grounded results** - LLM only recommends from retrieved real packages, no hallucination
-- 🎯 **Filter by framework and priorities** - React vs Node, bundle size vs popularity vs TypeScript support
+The prompt contains the query, framework, priorities, and retrieved package names, versions, descriptions, keywords and npm URLs. Framework and priorities guide the generated explanation; they do **not** filter retrieval. The prompt asks the model to recommend only retrieved packages, but the response is not validated against them. Compatibility, tradeoffs and other claims are not independently verified. Retrieval quality and answer faithfulness have not been benchmarked; check package documentation before relying on a recommendation.
 
-## 🏗️ Architecture
+## Data and hosting
 
-```
-Browser
-  ↓
-Next.js API Route (/api/search)   ← proxy layer, hides backend URL + secrets
-  ↓
-FastAPI backend
-  ↓       ↓          ↓
-Qdrant  Postgres   OpenAI
-(vec)   (metadata) (gpt-4o)
-```
+The ingestion script reads the latest [npm-rank release](https://github.com/tristan-f-r/npm-rank), removes entries without a name or description and duplicates, and caps the resulting list at `PACKAGE_LIMIT` (default 10,000). This is a configured upper bound, not a count of the deployed corpus. It embeds package text and upserts vectors to Qdrant and metadata to PostgreSQL. Refresh occurs when the ingestion script is run; the GitHub ingestion workflow runs the full pipeline only by manual dispatch, not on a weekly schedule. Ingestion uses external services and may incur charges.
 
-**RAG pipeline:**
-1. User query is embedded via `text-embedding-3-small`
-2. Qdrant returns top 6 semantically similar package names
-3. Postgres is joined for full metadata (description, keywords, version)
-4. Retrieved packages + query are passed to GPT-4o as context
-5. LLM synthesizes a recommendation - streamed back to the browser via SSE
+The demo and backend documentation links above are documented public entry points. On 2026-12-04 the backend health endpoint returned HTTP 200; this established liveness only, not that retrieval, inference, or an end-to-end search worked. GitHub deployment history inspected on 2026-12-05 records Vercel production deployments for the frontend and backend at the reviewed revision. The deployed data-store providers and current end-to-end behavior were not verified. The [AWS Terraform guide](infra/terraform/README.md) describes a separate, unvalidated reference design, not proof of the live deployment.
 
-The LLM never guesses from training memory. It only reasons over the retrieved packages, keeping recommendations verifiable and current.
+## Local setup
 
-## 🛠️ Stack
+The services have independent lockfiles. For host development use Node.js 22 (the ingestion CI runtime; Next.js 16 requires Node 20.9 or later), Python 3.13 or later, [uv](https://docs.astral.sh/uv/getting-started/installation/), Docker and Docker Compose. An actual search additionally requires an OpenAI key and a populated local index; it uses paid external inference. Never commit `.env` files.
 
-| Layer | Tech |
-|---|---|
-| Frontend | Next.js 15, TypeScript, HeroUI v3, Tailwind CSS v4 |
-| Backend | FastAPI, Python 3.13, uv |
-| LLM | OpenAI GPT-4o (streaming) |
-| Embeddings | OpenAI text-embedding-3-small |
-| Vector DB | Qdrant |
-| Metadata DB | Postgres (asyncpg) |
-| Ingestion | Node.js, TypeScript |
-| Infra | AWS ECS Fargate, ECR, ALB, Terraform, Vercel, Supabase, Qdrant Cloud, Docker |
-| CI/CD | GitHub Actions |
+### Containers
 
-## 📁 Project structure
+From a clean clone:
 
-```
-npmatch/
-├── README.md
-├── docker-compose.yml          # local full-stack dev
-│
-├── ingestion/                  # Node.js - data pipeline
-│   ├── src/
-│   │   ├── fetch.ts            # pulls top packages
-│   │   ├── embed.ts            # OpenAI embeddings
-│   │   └── upsert.ts           # pushes vectors to DB
-│   └── Dockerfile
-│
-├── backend/                    # FastAPI
-│   ├── app/
-│   │   ├── main.py             # routes, middleware, CORS, rate limiting
-│   │   ├── search.py           # embed query + vector search
-│   │   ├── llm.py              # GPT-4o streaming + prompt construction
-│   │   └── models.py           # Pydantic request/response models
-│   └── Dockerfile
-│
-├── frontend/                   # Next.js
-│   ├── app/
-│   │   ├── page.tsx
-│   │   └── api/
-│   │       └── search/         # SSE proxy to backend
-│   │           ├── route.ts
-│   │           └── health/     # health check proxy
-│   │               └── route.ts
-│   ├── components/
-│   │   ├── SearchForm.tsx
-│   │   ├── PackageCard.tsx
-│   │   ├── StatusStates.tsx
-│   │   └── LlmPanel.tsx
-│   └── hooks/
-│       └── useSearch.ts        # SSE streaming logic
-│
-└── infra/                      # Terraform
-    ├── main.tf
-    ├── variables.tf
-    ├── outputs.tf
-    └── modules/
-        ├── ecs/
-        └── networking/
+```bash
+git clone https://github.com/kodingkin/npmatch.git
+cd npmatch
+cp backend/.env.example backend/.env
 ```
 
-## 🔌 API
+Edit `backend/.env`: set `OPENAI_API_KEY` to your key for real searches; set `QDRANT_CLOUD_API_KEY` to an empty value for the local Qdrant instance. The template's `QDRANT_URL=http://qdrant:6333` and `DATABASE_CONNECTION_STRING=postgresql://npmatch:npmatch@postgres:5432/npmatch` use Compose service names. Set `ANALYTICS_TOKEN` to a private value if using analytics.
 
-### `POST /api/search`
+Create `frontend/.env` with:
 
-Streams package recommendations as SSE.
+```dotenv
+API_URL=http://backend:8000
+ANALYTICS_TOKEN=replace-with-the-same-private-token
+```
 
-**Request**
+The token is needed for the analytics dashboard proxy, and must match the backend token; search and health do not require it. Then:
+
+```bash
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.yml up -d --build
+curl http://localhost:8000/health
+```
+
+Compose exposes frontend 3000, backend 8000, PostgreSQL 5432 and Qdrant 6333 on the host. Existing services on those ports conflict. For the runtime versions used by Compose, see the [frontend Dockerfile](frontend/Dockerfile) and [backend Dockerfile](backend/Dockerfile). The health response `{"status":"ok"}` only checks the handler, not dependencies or search.
+
+### Host development
+
+Start PostgreSQL and Qdrant separately, then configure `backend/.env` from its example with host addresses `QDRANT_URL=http://localhost:6333` and `DATABASE_CONNECTION_STRING=postgresql://npmatch:npmatch@localhost:5432/npmatch` (adjust credentials to your database). Empty `QDRANT_CLOUD_API_KEY` for local Qdrant. Set the OpenAI key for searches. From the repository root:
+
+```bash
+cd backend
+uv sync --frozen
+make dev
+```
+
+In another terminal create `frontend/.env` using `API_URL=http://localhost:8000` and, for analytics, the same `ANALYTICS_TOKEN` as the backend. Then:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000. See [frontend](frontend/README.md), [backend](backend/README.md), and [ingestion](ingestion/README.md) for service commands. For an optional local index, follow the ingestion guide with disposable local stores and an OpenAI key. Empty stores cannot provide meaningful recommendations.
+
+## Search API
+
+`POST /api/search` accepts JSON; `query` is required (1–1000 characters), `framework` is an optional string, and `priorities` an optional string array. For example:
+
 ```json
-{
-  "query": "parse markdown with syntax highlighting in React",
-  "framework": "react",
-  "priorities": ["bundle size", "TypeScript support"]
-}
+{"query":"parse markdown in React","framework":"react","priorities":["bundle size","TypeScript support"]}
 ```
 
-**SSE stream format**
-```
+A successful response is `text/event-stream`. Schematic example (metadata and text are illustrative):
+
+```text
 event: packages
-data: [{"name": "...", "version": "...", "description": "...", "npm_url": "..."}]
+data: [{"name":"example","description":"Example package","version":"1.0.0","npm_url":"https://www.npmjs.com/package/example"}]
 
-data: chunk chunk chunk...   ← LLM markdown, \n escaped as \\n
+data: Example explanation
 
 event: done
 data: [DONE]
 ```
 
-### `GET /health`
+Text chunks encode newlines as literal `\n`. If no packages are found, the stream contains only `event: done` and `data: [DONE]`. A generation failure after packages emits `event: error` with `data: LLM streaming failed` and ends without a done event. Retrieval failure returns HTTP 502 before streaming; invalid requests and rate limits can also return non-200 responses. Search is limited to 10 requests per minute per client IP.
 
-Returns backend status. Polled by frontend every 60s with animated signal indicator.
+## Verification status
 
-## 🗄️ Data pipeline
-
-npm's search API is capped at 250 results - not enough for meaningful semantic search. Instead:
-
-1. **Fetch** - downloads the top 10,000 most popular npm packages from [npm-rank](https://github.com/tristan-f-r/npm-rank) as a JSON file
-2. **Clean** - filters out packages missing a name or description, deduplicates by package name, and strips irrelevant fields (author, sponsors, maintainers)
-3. **Embed** - formats each package as `"{name}: {description}. keywords: {keywords}"` and batch-embeds via OpenAI `text-embedding-3-small` (batches of 100)
-4. **Upsert** - pushes vectors into Qdrant (payload: `name` only) and metadata (name, description, keywords, version) into Postgres. Idempotent - safe to re-run, Qdrant upserts overwrite by deterministic UUID, Postgres upserts use `ON CONFLICT (name) DO UPDATE`
-
-## ☁️ Infrastructure
-
-### Live demo (always-on, zero cost)
-
-```
-Vercel          - Next.js frontend + FastAPI backend (serverless)
-Qdrant Cloud    - vector search (free tier)
-Supabase        - Postgres + pgvector (free tier)
-```
-
-The live demo runs entirely on free tiers - no ongoing infrastructure cost.
-
-> 🔧 A self-hosted VPS backend (Oracle Cloud Always Free) is planned as an alternative to Vercel's serverless backend.
-
-### AWS (portfolio showcase)
-
-Terraform configuration in `/infra` provisions a production-grade AWS deployment:
-
-```
-ECR
-  npmatch-frontend
-  npmatch-backend
-  npmatch-ingestion
-
-ECS Fargate
-  frontend service - behind ALB
-  backend service - behind ALB with HTTPS termination
-  qdrant service - internal, EFS for persistent storage
-  ingestion scheduled task - weekly via EventBridge
-
-ALB
-  HTTPS termination
-  public + private subnets, security groups
-```
-
-> 💡 To spin up the full AWS deployment: `terraform apply` in `/infra`. To tear it down: `terraform destroy`.
-
-## 🚀 Running locally
-
-**Prerequisites:** Docker, Node.js 20+, Python 3.13+, OpenAI API key
-
-### Full stack with Docker Compose
-
-```bash
-# clone the repo
-git clone https://github.com/kodingkin/npmatch
-cd npmatch
-
-# add environment variables
-cp backend/.env.example backend/.env
-# fill in OPENAI_API_KEY
-
-cp frontend/.env.example frontend/.env
-
-# start all services (frontend, backend, Qdrant, Postgres)
-docker compose -f docker-compose.yml up -d --build
-```
-
-Frontend: `http://localhost:3000`
-Backend: `http://localhost:8000`
-
-## 🌱 Ingestion (seed the vector DB)
-
-```bash
-cd ingestion
-npm install
-
-cp .env.example .env
-# fill in OPENAI_API_KEY
-
-tsx src/index.ts
-```
-
-## 🎯 Design decisions
-
-**Why RAG instead of asking GPT-4o directly?**
-LLMs hallucinate package names and versions. By retrieving real packages from the vector database first and passing them as context, the LLM only reasons over verified data - recommendations are grounded and verifiable.
-
-**Why SSE over WebSockets?**
-Streaming is one-directional (server → client). SSE is simpler, stateless, and works over standard HTTP - no connection management overhead.
-
-**Why Next.js API route as proxy?**
-Keeps the backend URL off the client entirely. The browser never talks to FastAPI directly.
-
-**Why Qdrant + Postgres over a single vector store?**
-Pinecone bundles vectors and metadata together - simple, but not how production systems are typically designed. Splitting vector search (Qdrant) from structured metadata (Postgres) reflects real-world architecture patterns and keeps each store doing what it does best. Postgres also enables hybrid search combining vector similarity with full-text search for improved retrieval quality.
-
-**Why `text-embedding-3-small`?**
-Good balance of semantic quality and cost at this scale. Upgrade path to `text-embedding-3-large` is a one-line change.
-
-## 📋 Known limitations
-
-- Ingestion is a point-in-time snapshot - very new packages may not appear until the next weekly refresh
-- No re-ranking step - production would add a cross-encoder re-ranker to improve retrieval precision
-- No evaluation pipeline - answer faithfulness and retrieval quality are not measured automatically
-- Rate limited to 2 requests/minute per IP
-
-## 👤 Author
-
-Built as a portfolio project demonstrating full-stack AI integration - RAG pipeline, streaming UX, and AWS infrastructure with Terraform.
+Documentation was traced against the repository on 2026-12-05. Setup and actual provider-dependent search require the prerequisites above; a liveness response is not an end-to-end search. No availability, ranking quality, freshness or cost guarantees are implied.

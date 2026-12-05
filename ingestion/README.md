@@ -1,34 +1,17 @@
-## Ingestion Pipeline
+# npmatch ingestion
 
-Script that populates vector indexes with npm package data.
+The optional pipeline populates Qdrant vectors and PostgreSQL package metadata for [npmatch](../README.md). It fetches the latest [npm-rank release](https://github.com/tristan-f-r/npm-rank), filters missing names/descriptions and duplicate names, and takes up to `PACKAGE_LIMIT` entries (default 10,000). The source size and deployed corpus count can differ from that limit. It embeds `name`, description and keywords using `text-embedding-3-small` by default, then upserts into both stores. Refresh happens when the script runs; the full GitHub workflow is manually dispatched.
 
-### Workflow
+From a clean checkout with Node.js 22, local PostgreSQL and Qdrant running, and a usable OpenAI key:
 
-1. **Fetch** - downloads the top 10000 most popular npm packages from [npm-rank](https://github.com/tristan-f-r/npm-rank) as a JSON file
-2. **Clean** - filters out packages missing a name or description, deduplicates by package name, and strips irrelevant fields (author, sponsors, maintainers)
-3. **Embed** - formats each package as `"{name}: {description}. keywords: {keywords}"` and batch-embeds via OpenAI `text-embedding-3-small` (batches of 100)
-4. **Upsert** - pushes vectors + metadata (name, description, keywords, version) into Qdrant. Idempotent - safe to re-run, existing vectors are overwritten not duplicated
-
-### Design Decisions
-
-- **Deduplication by name** - source JSON contains ~4,600 duplicate entries; deduped to ~5,100 unique packages
-- **Embedding format** - name + description + keywords concatenated for richer semantic signal than description alone
-- **Batch size 100** - balances OpenAI rate limits and reliability; a failed batch doesn't lose the entire run
-- **Idempotent upserts** - Qdrant upsert by package name as ID means re-runs are safe and refresh won't duplicate data
-
-### Cost
-
-| Step | Model | Est. cost per run |
-|---|---|---|
-| Embed 5,100 packages | `text-embedding-3-small` | ~$0.001 |
-| Qdrant upsert | Qdrant Cloud free tier | $0 |
-| Postgres insert | Supabase free tier (local or VPS) | $0 |
-
-### Running Locally
 ```bash
+cd ingestion
+npm ci
 cp .env.example .env
-# fill in OPENAI_API_KEY
-
-npm install
-tsx src/index.ts
+# Edit .env: set OPENAI_API_KEY and check local database credentials/addresses.
+npm run ingestion
 ```
+
+The example points to `localhost:6333` and PostgreSQL at `localhost:5432`; these addresses are for a host-run process. Use the appropriate service names if running the script inside a container. Set `QDRANT_CLOUD_API_KEY` only if your Qdrant instance requires it. Ingestion calls external services, may incur charges, and writes to the configured stores; use disposable local stores for development. It does not remove packages absent from later snapshots.
+
+`npm test` runs mocked tests; `npm run lint` checks the TypeScript sources. See the [root guide](../README.md#local-setup) for service setup.
