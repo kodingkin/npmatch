@@ -2,8 +2,14 @@ name: Ingestion
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['ingestion/**', '.github/workflows/ingestion.yml']
   push:
-    paths: ['ingestion/**']
+    branches: [main]
+    paths: ['ingestion/**', '.github/workflows/ingestion.yml']
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -20,11 +26,14 @@ jobs:
           cache: 'npm'
           cache-dependency-path: ingestion/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --runInBand
 
   ingestion:
     # Full pipeline job — manual trigger only, so pushes only run tests
     if: github.event_name == 'workflow_dispatch'
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
