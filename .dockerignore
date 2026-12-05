@@ -1,0 +1,15 @@
+*
+!ingestion/
+ingestion/*
+!ingestion/package.json
+!ingestion/package-lock.json
+!ingestion/src/
+!ingestion/src/**
+!tests/
+tests/*
+!tests/smoke-search/
+!tests/smoke-search/**
+**/.env
+**/.env.*
+**/node_modules
+**/__pycache__

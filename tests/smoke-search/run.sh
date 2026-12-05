@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+# Fail closed on inherited service endpoints before starting any container.
+check_env() {
+  name=$1 value=$2 expected=$3
+  if [ -n "$value" ] && [ "$value" != "$expected" ]; then
+    echo "Refusing inherited $name; unset it before running the fixture" >&2
+    exit 1
+  fi
+}
+check_env DATABASE_CONNECTION_STRING "${DATABASE_CONNECTION_STRING:-}" 'postgresql://fixture:fixture@postgres:5432/fixture'
+check_env QDRANT_URL "${QDRANT_URL:-}" 'http://qdrant:6333'
+check_env OPENAI_BASE_URL "${OPENAI_BASE_URL:-}" 'http://provider:9000/v1'
+check_env API_URL "${API_URL:-}" 'http://backend:8000'
+# Never allow inherited Compose options or .env to select remote projects or hosts.
+unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES DOCKER_HOST DOCKER_CONTEXT
+socket=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
+case "$socket" in unix:///*) ;; *) echo "Docker must use a local Unix socket" >&2; exit 1 ;; esac
+project="npmatch-smoke-$(openssl rand -hex 8)"
+compose() { docker compose --env-file /dev/null -p "$project" -f tests/smoke-search/compose.yml "$@"; }
+case "${1:-}" in
+  prepare)
+    compose pull postgres qdrant
+    compose build provider seed backend frontend
+    ;;
+  run)
+    cleanup() { compose down --volumes --remove-orphans; }
+    trap cleanup EXIT HUP INT TERM
+    compose up -d --no-build --pull never postgres qdrant provider
+    # Qdrant has no healthcheck in its minimal image; check its actual HTTP endpoint.
+    compose run --rm --no-deps --pull never provider python -c 'import time,urllib.request
+for i in range(60):
+ try:
+  urllib.request.urlopen("http://qdrant:6333/readyz", timeout=2); break
+ except OSError:
+  time.sleep(1)
+else: raise SystemExit("Qdrant readiness timed out")'
+    compose run --rm --pull never seed
+    compose up -d --no-build --pull never backend frontend
+    compose run --rm --no-deps --pull never verify
+    ;;
+  *) echo "Usage: $0 prepare|run" >&2; exit 2 ;;
+esac
