@@ -47,7 +47,7 @@ docker compose -f docker-compose.yml up -d --build
 curl http://localhost:8000/health
 ```
 
-Compose exposes frontend 3000, backend 8000, PostgreSQL 5432 and Qdrant 6333 on the host. Existing services on those ports conflict. **The checked-in images use Node 20 and Python 3.11, while current dependencies require newer runtimes (backend requires Python 3.13); a clean Compose build has not been verified and may fail.** Runtime alignment is tracked in [#24](https://github.com/kodingkin/npmatch/issues/24). The health response `{"status":"ok"}` only checks the handler, not dependencies or search.
+Compose exposes frontend 3000, backend 8000, PostgreSQL 5432 and Qdrant 6333 on the host. Existing services on those ports conflict. For the runtime versions used by Compose, see the [frontend Dockerfile](frontend/Dockerfile) and [backend Dockerfile](backend/Dockerfile). The health response `{"status":"ok"}` only checks the handler, not dependencies or search.
 
 ### Host development
 

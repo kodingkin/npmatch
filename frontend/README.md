@@ -10,4 +10,4 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Other checks: `npm test`, `npm run lint` (only `app/`), and `npm run build`. See the [search API](../README.md#search-api) for stream semantics.
+Open http://localhost:3000. Other checks: `npm test`, `npm run lint`, and `npm run build`. See the [search API](../README.md#search-api) for stream semantics.
