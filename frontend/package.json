@@ -7,11 +7,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ./app",
+    "lint": "eslint app components hooks lib types --no-error-on-unmatched-pattern",
     "lint:fix": "eslint . --fix",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@heroui/react": "^3.0.1",
