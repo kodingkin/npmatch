@@ -3,8 +3,8 @@ import type { NpmPackage } from "../fetch";
 // Capture mock so we can inspect calls
 const mockEmbeddingsCreate = jest.fn().mockResolvedValue({
   data: [
-    { embedding: [0.1, 0.2, 0.3] },
-    { embedding: [0.4, 0.5, 0.6] },
+    { index: 0, embedding: Array(1536).fill(0.1) },
+    { index: 1, embedding: Array(1536).fill(0.4) },
   ],
 });
 
@@ -28,8 +28,8 @@ describe("embedPackages", () => {
     jest.clearAllMocks();
     mockEmbeddingsCreate.mockResolvedValue({
       data: [
-        { embedding: [0.1, 0.2, 0.3] },
-        { embedding: [0.4, 0.5, 0.6] },
+        { index: 0, embedding: Array(1536).fill(0.1) },
+        { index: 1, embedding: Array(1536).fill(0.4) },
       ],
     });
   });
@@ -40,11 +40,11 @@ describe("embedPackages", () => {
     expect(result).toHaveLength(2);
     expect(result[0]).toEqual({
       pkg: samplePackages[0],
-      vector: [0.1, 0.2, 0.3],
+      vector: Array(1536).fill(0.1),
     });
     expect(result[1]).toEqual({
       pkg: samplePackages[1],
-      vector: [0.4, 0.5, 0.6],
+      vector: Array(1536).fill(0.4),
     });
   });
 
@@ -69,7 +69,7 @@ describe("embedPackages", () => {
     };
 
     mockEmbeddingsCreate.mockResolvedValueOnce({
-      data: [{ embedding: [0.1] }],
+      data: [{ index: 0, embedding: Array(1536).fill(0.1) }],
     });
 
     await embedPackages([pkg]);
@@ -79,4 +79,12 @@ describe("embedPackages", () => {
       input: ["simple: simple desc. keywords: "],
     });
   });
+});
+
+it("rejects incomplete or wrong-dimensional embedding responses", async () => {
+  const pkg = { name: "a", description: "a", keywords: [], version: "1" };
+  mockEmbeddingsCreate.mockResolvedValueOnce({data: []});
+  await expect(embedPackages([pkg])).rejects.toThrow("invalid cardinality");
+  mockEmbeddingsCreate.mockResolvedValueOnce({data: [{index: 0, embedding: [1]}]});
+  await expect(embedPackages([pkg])).rejects.toThrow("dimensions");
 });

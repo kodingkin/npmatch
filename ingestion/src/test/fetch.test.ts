@@ -173,3 +173,17 @@ describe("fetchPackages", () => {
     await expect(fetchPackages()).rejects.toThrow();
   });
 });
+
+it("records the exact fixture bytes and counts filtered and duplicate entries", async () => {
+  const { fetchCorpus } = await import("../fetch");
+  const bytes = Buffer.from(JSON.stringify([
+    { name: "a", description: "first" },
+    { name: "a", description: "duplicate" },
+    { name: "b", description: "" },
+    { name: "c", description: "third" },
+  ]));
+  const first = await fetchCorpus(bytes, "2026-01-01T00:00:00.000Z");
+  const second = await fetchCorpus(Buffer.from(bytes.toString() + " "), "2026-01-01T00:00:00.000Z");
+  expect(first.source).toMatchObject({rawCount: 4, eligibleCount: 2, selectedCount: 2, observedAt: "2026-01-01T00:00:00.000Z"});
+  expect(first.source.sha256).not.toEqual(second.source.sha256);
+});

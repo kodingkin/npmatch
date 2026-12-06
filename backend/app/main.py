@@ -20,7 +20,7 @@ from app.analytics import (
 )
 from app.llm import stream_response
 from app.models import SearchRequest
-from app.search import package_search
+from app.search import IndexCompatibilityError, package_search
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -143,6 +143,8 @@ async def search(request: Request, body: SearchRequest):
 
     try:
         packages = await package_search(body.query)
+    except IndexCompatibilityError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
     except Exception:
         logger.exception("Package search failed")
         raise HTTPException(status_code=502, detail="Failed in hybrid search") from None

@@ -38,7 +38,50 @@ def get_qdrant_client() -> AsyncQdrantClient:
     return _qdrant_client
 
 
-COLLECTION_NAME = "npmatch"
+EXPECTED_MODEL = "text-embedding-3-small"
+EXPECTED_DIMENSIONS = 1536
+EXPECTED_FORMAT = 1
+
+
+class IndexCompatibilityError(Exception):
+    pass
+
+
+async def _active_index() -> dict:
+    pool = await get_pool()
+    try:
+        row = await pool.fetchrow(
+            "SELECT r.revision, r.collection, r.state, r.manifest FROM active_index a "
+            "JOIN index_revisions r ON r.revision = a.revision WHERE a.singleton = true"
+        )
+    except Exception as exc:
+        if getattr(exc, "sqlstate", None) == "42P01":
+            raise IndexCompatibilityError(
+                "No versioned index; build and select a compatible revision"
+            ) from None
+        raise
+    if not row:
+        raise IndexCompatibilityError("No active index; build and select a compatible revision")
+    import json
+
+    manifest = row["manifest"]
+    if isinstance(manifest, str):
+        manifest = json.loads(manifest)
+    if (
+        row["state"] != "ready"
+        or manifest.get("schemaVersion") != 1
+        or manifest.get("model") != EXPECTED_MODEL
+        or manifest.get("dimensions") != EXPECTED_DIMENSIONS
+        or manifest.get("formatVersion") != EXPECTED_FORMAT
+        or str(row["revision"]) != manifest.get("revision")
+        or row["collection"] != manifest.get("collection")
+    ):
+        raise IndexCompatibilityError(
+            "Active index is incomplete or incompatible; select a compatible ready revision"
+        )
+    return dict(row)
+
+
 CANDIDATE_LIMIT = 20
 
 
@@ -53,16 +96,16 @@ def _rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
 async def _embed_query(text: str) -> list[float]:
     openai_client = get_openai_client()
     response = await openai_client.embeddings.create(
-        model="text-embedding-3-small",
+        model=EXPECTED_MODEL,
         input=text,
     )
     return response.data[0].embedding
 
 
-async def _vector_search(embedding: list[float]) -> list[str]:
+async def _vector_search(embedding: list[float], collection: str) -> list[str]:
     qdrant_client = get_qdrant_client()
     response = await qdrant_client.query_points(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection,
         query=embedding,
         limit=CANDIDATE_LIMIT,
         with_payload=True,
@@ -76,29 +119,32 @@ async def _vector_search(embedding: list[float]) -> list[str]:
     return [hit.payload["name"] for hit in results]
 
 
-async def _fts_search(query: str) -> list[str]:
+async def _fts_search(query: str, revision) -> list[str]:
     pool = await get_pool()
     rows = await pool.fetch(
         """
         SELECT name,
                ts_rank_cd(search_vector, q) AS rank
-        FROM packages,
+        FROM index_packages,
              websearch_to_tsquery('english', $1) AS q
-        WHERE search_vector @@ q
+        WHERE revision = $3 AND search_vector @@ q
         ORDER BY rank DESC, name ASC
         LIMIT $2
         """,
         query,
         CANDIDATE_LIMIT,
+        revision,
     )
     return [row["name"] for row in rows]
 
 
-async def _fetch_metadata(names: list[str]) -> list[dict]:
+async def _fetch_metadata(names: list[str], revision) -> list[dict]:
     pool = await get_pool()
     rows = await pool.fetch(
-        "SELECT name, description, keywords, version FROM packages WHERE name = ANY($1)",
+        "SELECT name, description, keywords, version FROM index_packages "
+        "WHERE name = ANY($1) AND revision = $2",
         names,
+        revision,
     )
     return [dict(row) for row in rows]
 
@@ -118,13 +164,15 @@ async def package_search(query: str, top_k: int = 6) -> list[dict]:
     3. Fetch full metadata for top_k results in one Postgres query
     """
 
+    index = await _active_index()
+
     async def _dense(q: str) -> list[str]:
         embedding = await _embed_query(q)
-        return await _vector_search(embedding)
+        return await _vector_search(embedding, index["collection"])
 
     vector_names, fts_names = await asyncio.gather(
         _dense(query),
-        _fts_search(query),
+        _fts_search(query, index["revision"]),
     )
 
     logger.info(f"List from vector search: {vector_names}")
@@ -136,7 +184,7 @@ async def package_search(query: str, top_k: int = 6) -> list[dict]:
     if not top_names:
         return []
 
-    rows = await _fetch_metadata(top_names)
+    rows = await _fetch_metadata(top_names, index["revision"])
     meta_by_name = {row["name"]: row for row in rows}
 
     packages = []

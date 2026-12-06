@@ -38,7 +38,19 @@ for i in range(60):
 else: raise SystemExit("Qdrant readiness timed out")'
     compose run --rm --pull never seed
     compose up -d --no-build --pull never backend frontend
-    compose run --rm --no-deps --pull never verify
+    verify() { compose run --rm --no-deps --pull never verify python /fixture/verify.py "$1"; }
+    seed() { compose run --rm --no-deps --pull never seed /app/ingestion/node_modules/.bin/tsx /app/ingestion/src/fixture-seed.ts "$1"; }
+    verify 1
+    seed failed
+    seed reject-failed
+    verify 1
+    seed b
+    verify 1
+    seed stale
+    seed switch
+    verify 2
+    seed rollback
+    verify 1
     ;;
   *) echo "Usage: $0 prepare|run" >&2; exit 2 ;;
 esac

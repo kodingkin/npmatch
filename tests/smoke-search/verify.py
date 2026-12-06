@@ -1,4 +1,5 @@
 import json
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -44,15 +45,17 @@ def main():
     assert len(events) == 3, events
     assert events[0][0] == "packages", events
     packages = json.loads(events[0][1])
+    version = sys.argv[1] if len(sys.argv) > 1 else "1"
     assert [(p["name"], p["version"], p["npm_url"]) for p in packages] == [
-        ("fixture-orbit", "1.0.0", "https://www.npmjs.com/package/fixture-orbit"),
-        ("fixture-river", "1.0.1", "https://www.npmjs.com/package/fixture-river"),
-        ("fixture-stone", "1.0.2", "https://www.npmjs.com/package/fixture-stone"),
+        ("fixture-orbit", f"{version}.0.0", "https://www.npmjs.com/package/fixture-orbit"),
+        ("fixture-river", f"{version}.0.1", "https://www.npmjs.com/package/fixture-river"),
+        ("fixture-stone", f"{version}.0.2", "https://www.npmjs.com/package/fixture-stone"),
     ], packages
     assert events[1] == ("message", "Fixture explanation."), events
     assert events[2] == ("done", "[DONE]"), events
     with urllib.request.urlopen("http://provider:9000/calls", timeout=5) as response:
-        assert json.load(response) == {"embeddings": 1, "chat": 1}
+        calls = json.load(response)
+        assert calls["embeddings"] >= 1 and calls["embeddings"] == calls["chat"]
     print("Packages:", ", ".join(f"{p['name']}@{p['version']}" for p in packages))
     print("Explanation:", events[1][1])
     print("PASS: ordered packages, explanation and terminal SSE event")
