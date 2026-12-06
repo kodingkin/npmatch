@@ -42,7 +42,7 @@ async function main() {
       try { await selectIndex(find("fixture-failed"), a); throw new Error("Selected a failed revision"); }
       catch (error) { if (!(error instanceof Error) || !error.message.includes("not ready")) throw error; }
     } else if (phase === "reject-incompatible") {
-      for (const [key, value] of [["model", "wrong-model"], ["dimensions", 42], ["formatVersion", 99]]) {
+      for (const [key, value] of [["model", "wrong-model"], ["dimensions", 42], ["dimensions", "1536"], ["schemaVersion", "1"], ["formatVersion", 99], ["formatVersion", "1"]]) {
         const original = await pool.query("SELECT manifest FROM index_revisions WHERE revision = $1", [a]);
         try {
           await pool.query("UPDATE index_revisions SET manifest = jsonb_set(manifest, ARRAY[$2]::text[], $3::jsonb) WHERE revision = $1", [a, key, JSON.stringify(value)]);
