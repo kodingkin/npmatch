@@ -102,3 +102,40 @@ test("read failure preserves cards and terminates", async () => {
   await act(async () => { await result.current.search("query"); });
   expect(result.current.state).toMatchObject({ status: "error", packages: [pkg] });
 });
+
+
+test.each(["fetch", "read before cards", "read after cards"])("active AbortError during %s ends the search", async (stage) => {
+  const abortError = new DOMException("aborted", "AbortError");
+  const fetchMock = jest.spyOn(globalThis, "fetch");
+  if (stage === "fetch") fetchMock.mockRejectedValue(abortError);
+  else {
+    const read = jest.fn();
+    if (stage === "read after cards") read.mockResolvedValueOnce({ done: false, value: encode(cards) });
+    read.mockRejectedValueOnce(abortError);
+    fetchMock.mockResolvedValue({ ok: true, body: { getReader: () => ({ read }) } } as unknown as Response);
+  }
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  const { result } = renderHook(() => useSearch());
+  await act(async () => { await result.current.search("query"); });
+  expect(result.current.state).toMatchObject({ status: "error", packages: stage === "read after cards" ? [pkg] : [] });
+});
+
+test.each(["reset", "supersede", "unmount"])("intentional %s cancellation ignores AbortError", async (action) => {
+  jest.resetAllMocks();
+  let signal!: AbortSignal;
+  jest.spyOn(globalThis, "fetch").mockImplementationOnce((_url, options) => {
+    signal = options!.signal as AbortSignal;
+    return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+  }).mockResolvedValueOnce(response([encode(done)]));
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  const { result, unmount } = renderHook(() => useSearch());
+  let pending!: Promise<void>;
+  act(() => { pending = result.current.search("old"); });
+  if (action === "reset") act(() => result.current.reset());
+  else if (action === "unmount") unmount();
+  else await act(async () => { await result.current.search("new"); });
+  await act(async () => { await pending; });
+  expect(signal.aborted).toBe(true);
+  if (action !== "unmount") expect(result.current.state.status).toBe(action === "reset" ? "idle" : "empty");
+  expect(log).not.toHaveBeenCalled();
+});

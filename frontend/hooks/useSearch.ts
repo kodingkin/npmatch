@@ -167,10 +167,7 @@ export function useSearch() {
         // An unterminated frame is incomplete, even if it resembles a done event.
         update((s) => ({ ...s, status: "error", errorMessage: "The search was interrupted. Please try again." }));
       } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          // Superseded by a newer search or unmounted — leave state alone.
-          return;
-        }
+        // Only ignore cancellation when this request is no longer current.
         if (!current()) return;
         console.error(err);
         update((s) => ({
