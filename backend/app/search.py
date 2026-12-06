@@ -121,6 +121,13 @@ async def _vector_search(embedding: list[float], collection: str) -> list[str]:
 
 async def _fts_search(query: str, revision) -> list[str]:
     pool = await get_pool()
+    if revision is None:
+        rows = await pool.fetch(
+            "SELECT name, ts_rank_cd(search_vector, q) AS rank FROM packages, "
+            "websearch_to_tsquery('english', $1) AS q WHERE search_vector @@ q "
+            "ORDER BY rank DESC, name ASC LIMIT $2", query, CANDIDATE_LIMIT
+        )
+        return [row["name"] for row in rows]
     rows = await pool.fetch(
         """
         SELECT name,
@@ -140,6 +147,11 @@ async def _fts_search(query: str, revision) -> list[str]:
 
 async def _fetch_metadata(names: list[str], revision) -> list[dict]:
     pool = await get_pool()
+    if revision is None:
+        rows = await pool.fetch(
+            "SELECT name, description, keywords, version FROM packages WHERE name = ANY($1)", names
+        )
+        return [dict(row) for row in rows]
     rows = await pool.fetch(
         "SELECT name, description, keywords, version FROM index_packages "
         "WHERE name = ANY($1) AND revision = $2",
@@ -164,7 +176,13 @@ async def package_search(query: str, top_k: int = 6) -> list[dict]:
     3. Fetch full metadata for top_k results in one Postgres query
     """
 
-    index = await _active_index()
+    mode = os.environ.get("INDEX_READER_MODE", "legacy")
+    if mode == "legacy":
+        index = {"revision": None, "collection": "npmatch"}
+    elif mode == "versioned":
+        index = await _active_index()
+    else:
+        raise IndexCompatibilityError("Invalid INDEX_READER_MODE; use legacy or versioned")
 
     async def _dense(q: str) -> list[str]:
         embedding = await _embed_query(q)

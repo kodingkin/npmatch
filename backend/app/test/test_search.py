@@ -5,6 +5,11 @@ import pytest
 from app.search import package_search
 
 
+@pytest.fixture(autouse=True)
+def versioned_mode(monkeypatch):
+    monkeypatch.setenv("INDEX_READER_MODE", "versioned")
+
+
 @pytest.mark.asyncio
 async def test_vector_search_skips_missing_metadata():
     hit = MagicMock()
@@ -218,3 +223,29 @@ async def test_incomplete_manifest_is_rejected():
         pytest.raises(IndexCompatibilityError, match="incomplete or incompatible"),
     ):
         await _active_index()
+
+
+@pytest.mark.asyncio
+async def test_default_legacy_reader_does_not_resolve_manifest(monkeypatch):
+    monkeypatch.delenv("INDEX_READER_MODE", raising=False)
+    with (
+        patch(
+            "app.search._active_index",
+            AsyncMock(side_effect=AssertionError("unexpected manifest read")),
+        ),
+        patch("app.search._embed_query", AsyncMock(return_value=[0.1])),
+        patch("app.search._vector_search", AsyncMock(return_value=[])) as vector,
+        patch("app.search._fts_search", AsyncMock(return_value=[])) as lexical,
+    ):
+        assert await package_search("query") == []
+    vector.assert_awaited_once_with([0.1], "npmatch")
+    lexical.assert_awaited_once_with("query", None)
+
+
+@pytest.mark.asyncio
+async def test_invalid_reader_mode_fails_closed(monkeypatch):
+    from app.search import IndexCompatibilityError
+
+    monkeypatch.setenv("INDEX_READER_MODE", "typo")
+    with pytest.raises(IndexCompatibilityError, match="INDEX_READER_MODE"):
+        await package_search("query")

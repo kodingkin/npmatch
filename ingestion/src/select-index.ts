@@ -8,8 +8,8 @@ export async function selectIndex(revision: string, expected: string | null): Pr
     await client.query("BEGIN");
     const pointer = await client.query("SELECT revision FROM active_index WHERE singleton = true FOR UPDATE");
     if (pointer.rows.length !== 1 || pointer.rows[0].revision !== expected) throw new Error("Active revision changed; inspect it and retry with the current expected revision");
-    const candidate = await client.query("SELECT revision FROM index_revisions WHERE revision = $1 AND state = 'ready'", [revision]);
-    if (!candidate.rowCount) throw new Error("Candidate revision is missing or not ready");
+    const candidate = await client.query("SELECT revision FROM index_revisions WHERE revision = $1 AND state = 'ready' AND manifest->>'schemaVersion' = '1' AND manifest->>'model' = 'text-embedding-3-small' AND manifest->>'dimensions' = '1536' AND manifest->>'formatVersion' = '1' AND manifest->>'revision' = revision::text AND manifest->>'collection' = collection", [revision]);
+    if (!candidate.rowCount) throw new Error("Candidate revision is missing, not ready or incompatible");
     await client.query("UPDATE active_index SET revision = $1 WHERE singleton = true", [revision]);
     await client.query("COMMIT");
   } catch (error) {

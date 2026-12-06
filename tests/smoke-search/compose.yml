@@ -44,6 +44,7 @@ services:
       context: ../../backend
     environment:
       <<: *fixture-env
+      INDEX_READER_MODE: versioned
       ANALYTICS_TOKEN: fixture-token
       ANALYTICS_SALT: fixture-salt
       ALLOWED_ORIGINS: http://frontend:3000

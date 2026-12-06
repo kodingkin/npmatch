@@ -36,6 +36,12 @@ for i in range(60):
  except OSError:
   time.sleep(1)
 else: raise SystemExit("Qdrant readiness timed out")'
+    compose run --rm --pull never seed /app/ingestion/node_modules/.bin/tsx /app/ingestion/src/fixture-seed.ts legacy
+    compose run --rm --no-deps --pull never -e INDEX_READER_MODE=legacy backend /app/.venv/bin/python -c 'import asyncio
+from app.search import package_search
+results = asyncio.run(package_search("orbit"))
+assert [(p["name"], p["version"]) for p in results] == [("fixture-orbit", "1.0.0")], results
+print("PASS: legacy search before revision schema exists")'
     compose run --rm --pull never seed
     compose up -d --no-build --pull never backend frontend
     verify() { compose run --rm --no-deps --pull never verify python /fixture/verify.py "$1"; }
@@ -43,11 +49,13 @@ else: raise SystemExit("Qdrant readiness timed out")'
     verify 1
     seed failed
     seed reject-failed
+    seed reject-incompatible
     verify 1
     seed b
     verify 1
     seed stale
     seed switch
+    if verify 1; then echo "Wrong revision unexpectedly passed" >&2; exit 1; fi
     verify 2
     seed rollback
     verify 1
