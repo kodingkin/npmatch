@@ -12,6 +12,9 @@ const openai = new OpenAI({
   apiKey: config.openaiApiKey,
 });
 
+export const EMBEDDING_FORMAT_VERSION = 1;
+export const VECTOR_DIM = 1536;
+
 const BATCH_SIZE = config.embeddingBatchSize;
 const MODEL = config.openaiEmbeddingModel!;
 
@@ -27,6 +30,10 @@ async function embedBatch(packages: NpmPackage[]): Promise<EmbeddedPackage[]> {
     model: MODEL,
     input: inputs,
   });
+
+  if (response.data.length !== packages.length || response.data.some((item, i) => item.index !== i || item.embedding.length !== VECTOR_DIM || item.embedding.some((v) => !Number.isFinite(v)))) {
+    throw new Error("Embedding response has invalid cardinality, order, or dimensions");
+  }
 
   return response.data.map((item, i) => ({
     pkg: packages[i],

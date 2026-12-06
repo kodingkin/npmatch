@@ -1,7 +1,7 @@
 jest.mock("../fetch", () => ({
-  fetchPackages: jest.fn().mockResolvedValue([
+  fetchCorpus: jest.fn().mockResolvedValue({packages: [
     { name: "pkg", description: "desc", keywords: [], version: "1.0" },
-  ]),
+  ], source: {}}),
 }));
 
 jest.mock("../embed", () => ({
@@ -26,16 +26,16 @@ describe("index pipeline", () => {
     // Import index.ts to exercise the real pipeline orchestration
     await import("../index");
 
-    const { fetchPackages } = await import("../fetch");
+    const { fetchCorpus } = await import("../fetch");
     const { embedPackages } = await import("../embed");
     const { upsertPackages } = await import("../upsert");
 
-    expect(fetchPackages).toHaveBeenCalled();
+    expect(fetchCorpus).toHaveBeenCalled();
     expect(embedPackages).toHaveBeenCalled();
     expect(upsertPackages).toHaveBeenCalled();
 
     // Verify call order
-    const fetchOrder = (fetchPackages as jest.Mock).mock.invocationCallOrder[0];
+    const fetchOrder = (fetchCorpus as jest.Mock).mock.invocationCallOrder[0];
     const embedOrder = (embedPackages as jest.Mock).mock.invocationCallOrder[0];
     const upsertOrder = (upsertPackages as jest.Mock).mock.invocationCallOrder[0];
     expect(fetchOrder).toBeLessThan(embedOrder);
@@ -49,7 +49,7 @@ describe("index pipeline", () => {
     jest.resetModules();
 
     jest.doMock("../fetch", () => ({
-      fetchPackages: jest.fn().mockRejectedValue(new Error("network error")),
+      fetchCorpus: jest.fn().mockRejectedValue(new Error("network error")),
     }));
     jest.doMock("../embed", () => ({
       embedPackages: jest.fn(),

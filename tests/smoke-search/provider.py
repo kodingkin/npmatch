@@ -25,7 +25,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(json.dumps(data).encode(), "application/json")
         elif self.path == "/v1/chat/completions" and body.get("model") == "gpt-4o" and body.get("stream") is True:
             prompt = body["messages"][0]["content"]
-            if not all(name in prompt for name in ("fixture-orbit", "fixture-river", "fixture-stone")):
+            if not any(all(f"{prefix}-{name}" in prompt for name in ("orbit", "river", "stone")) for prefix in ("fixture", "fixture-b")):
                 self.send_error(400, "missing candidates")
                 return
             calls["chat"] += 1

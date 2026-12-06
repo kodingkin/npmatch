@@ -1,14 +1,14 @@
 import { embedPackages } from "./embed";
-import { fetchPackages } from "./fetch";
+import { fetchCorpus } from "./fetch";
 import { upsertPackages } from "./upsert";
 
 async function main() {
   try {
-    const packages = await fetchPackages();
+    const { packages, source } = await fetchCorpus();
     
     const embedded = await embedPackages(packages);
 
-    await upsertPackages(embedded);
+    await upsertPackages(embedded, source);
     
     console.log("\n✅ Ingestion complete.");
     process.exit(0);
