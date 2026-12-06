@@ -28,6 +28,7 @@ test("shows retained results and retries original input after editing", async ()
   await user.type(input, "edited");
   await user.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole("heading", { name: "Tell us what you need" })).toHaveFocus();
   expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({ query: "original" });
 });
 

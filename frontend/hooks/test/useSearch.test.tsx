@@ -8,7 +8,7 @@ const cards = `event: packages\ndata: ${JSON.stringify([pkg])}\n\n`;
 const done = "event: done\ndata: [DONE]\n\n";
 function response(chunks: Uint8Array[]) {
   let index = 0;
-  return { ok: true, body: { getReader: () => ({ read: async () => index < chunks.length ? { done: false, value: chunks[index++] } : { done: true }, cancel: jest.fn() }) } } as unknown as Response;
+  return { ok: true, body: { getReader: () => ({ read: async () => index < chunks.length ? { done: false, value: chunks[index++] } : { done: true }, cancel: jest.fn().mockResolvedValue(undefined) }) } } as unknown as Response;
 }
 const encode = (s: string) => new TextEncoder().encode(s);
 
@@ -49,4 +49,56 @@ test("ignores a superseded response and reset while waiting", async () => {
   expect(result.current.state.packages).toHaveLength(0);
   act(() => result.current.reset());
   await waitFor(() => expect(result.current.state.status).toBe("idle"));
+});
+
+
+test.each([
+  ["partial done", cards + "event: done\ndata: [DONE]", 1],
+  ["partial package", cards.slice(0, -1), 0],
+  ["partial token", cards + "data: unfinished", 1],
+])("discards %s at EOF", async (_label, stream, count) => {
+  jest.spyOn(globalThis, "fetch").mockResolvedValue(response([encode(stream)]));
+  const { result } = renderHook(() => useSearch());
+  await act(async () => { await result.current.search("query"); });
+  expect(result.current.state).toMatchObject({ status: "error", llmText: "" });
+  expect(result.current.state.packages).toHaveLength(count);
+});
+
+test.each(["reset", "unmount"])("ignores an outstanding read after %s", async (action) => {
+  let rejectRead!: (error: Error) => void;
+  const pendingRead = new Promise<never>((_, reject) => { rejectRead = reject; });
+  const read = jest.fn().mockReturnValue(pendingRead);
+  jest.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, body: { getReader: () => ({ read }) } } as unknown as Response);
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  const { result, unmount } = renderHook(() => useSearch());
+  let pending!: Promise<void>;
+  await act(async () => { pending = result.current.search("query"); });
+  expect(read).toHaveBeenCalled();
+  if (action === "reset") act(() => result.current.reset());
+  else unmount();
+  await act(async () => { rejectRead(new Error("late failure")); await pending; });
+  if (action === "reset") expect(result.current.state.status).toBe("idle");
+  expect(log).not.toHaveBeenCalled();
+});
+
+test("reset discards late data from an outstanding read", async () => {
+  let release!: (value: { done: boolean; value: Uint8Array }) => void;
+  const pendingRead = new Promise<{ done: boolean; value: Uint8Array }>((resolve) => { release = resolve; });
+  const read = jest.fn().mockReturnValue(pendingRead);
+  jest.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, body: { getReader: () => ({ read }) } } as unknown as Response);
+  const { result } = renderHook(() => useSearch());
+  let pending!: Promise<void>;
+  await act(async () => { pending = result.current.search("query"); });
+  act(() => result.current.reset());
+  await act(async () => { release({ done: false, value: encode(cards + done) }); await pending; });
+  expect(result.current.state).toMatchObject({ status: "idle", packages: [] });
+});
+
+test("read failure preserves cards and terminates", async () => {
+  const read = jest.fn().mockResolvedValueOnce({ done: false, value: encode(cards) }).mockRejectedValueOnce(new Error("interrupted"));
+  jest.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, body: { getReader: () => ({ read }) } } as unknown as Response);
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  const { result } = renderHook(() => useSearch());
+  await act(async () => { await result.current.search("query"); });
+  expect(result.current.state).toMatchObject({ status: "error", packages: [pkg] });
 });

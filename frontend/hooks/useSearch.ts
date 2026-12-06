@@ -158,19 +158,14 @@ export function useSearch() {
           let boundary = buffer.indexOf("\n\n");
           while (boundary !== -1) {
             processEvent(buffer.slice(0, boundary));
-            if (terminal) { void reader.cancel(); return; }
+            if (terminal) { void reader.cancel().catch(() => {}); return; }
             buffer = buffer.slice(boundary + 2);
             boundary = buffer.indexOf("\n\n");
           }
         }
 
-        // Flush the decoder's tail and dispatch any event that ended right at
-        // EOF without a trailing blank line (per the SSE spec).
-        buffer += decoder.decode();
-        if (buffer.length > 0) {
-          processEvent(buffer);
-        }
-        if (!terminal) update((s) => ({ ...s, status: "error", errorMessage: "The search was interrupted. Please try again." }));
+        // An unterminated frame is incomplete, even if it resembles a done event.
+        update((s) => ({ ...s, status: "error", errorMessage: "The search was interrupted. Please try again." }));
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
           // Superseded by a newer search or unmounted — leave state alone.

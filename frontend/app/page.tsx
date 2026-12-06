@@ -14,6 +14,7 @@ export default function Home() {
   const { state, search, reset } = useSearch();
   const { status, packages, llmText, errorMessage } = state;
   const bottomRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const lastSearch = useRef<Parameters<typeof search> | null>(null);
   const submit: typeof search = (...args) => {
     lastSearch.current = args;
@@ -80,7 +81,7 @@ export default function Home() {
       <div className="max-w-4xl mx-auto px-4 py-12 flex flex-col gap-8 min-h-[97vh]">
         {/* Hero section */}
         <div className="flex flex-col gap-2">
-          <h1 className="font-mono font-semibold text-2xl tracking-tight text-white/90">
+          <h1 ref={headingRef} tabIndex={-1} className="font-mono font-semibold text-2xl tracking-tight text-white/90">
             Tell us what you need
           </h1>
           <p className="text-sm text-white/40">
@@ -153,7 +154,12 @@ export default function Home() {
         {status === "error" && errorMessage && (
           <div className="flex flex-col gap-4">
             <Separator className="bg-white/5" />
-            <ErrorState message={errorMessage} onReset={() => { if (lastSearch.current) void search(...lastSearch.current); }} />
+            <ErrorState message={errorMessage} onReset={() => {
+              if (lastSearch.current) {
+                headingRef.current?.focus();
+                void search(...lastSearch.current);
+              }
+            }} />
           </div>
         )}
 
