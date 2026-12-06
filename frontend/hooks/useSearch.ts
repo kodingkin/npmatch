@@ -17,7 +17,10 @@ export function useSearch() {
   // Abort any in-flight stream when the component unmounts so a stale
   // response can never setState on a dead component.
   useEffect(() => {
-    return () => abortRef.current?.abort();
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
   }, []);
 
   const search = useCallback(
@@ -36,6 +39,11 @@ export function useSearch() {
       });
 
       let packagesReceived = false;
+      let terminal = false;
+      const current = () => abortRef.current === controller && !controller.signal.aborted;
+      const update: typeof setState = (value) => {
+        if (current()) setState((s) => current() ? (typeof value === "function" ? value(s) : value) : s);
+      };
 
       try {
         const response = await fetch(`/api/search`, {
@@ -61,7 +69,7 @@ export function useSearch() {
             response.status === 429
               ? "Rate limited — too many searches. Wait a moment, then try again."
               : (detail ?? `Server error: ${response.status}`);
-          setState((s) => ({ ...s, status: "error", errorMessage }));
+          update((s) => ({ ...s, status: "error", errorMessage }));
           return;
         }
 
@@ -85,8 +93,9 @@ export function useSearch() {
           eventName = null;
           dataLines = [];
 
-          if (data === "[DONE]") {
-            setState((s) => ({
+          if (name === "done" && data === "[DONE]") {
+            terminal = true;
+            update((s) => ({
               ...s,
               status: packagesReceived ? "done" : "empty",
             }));
@@ -96,16 +105,19 @@ export function useSearch() {
           if (name === "packages") {
             try {
               const packages: NpmPackage[] = JSON.parse(data);
-              packagesReceived = true;
-              setState((s) => ({ ...s, status: "streaming", packages }));
+              if (!Array.isArray(packages) || !packages.every((p) => p && [p.name, p.description, p.version, p.npm_url].every((v) => typeof v === "string"))) throw new Error("Invalid packages");
+              packagesReceived = packages.length > 0;
+              update((s) => ({ ...s, status: "streaming", packages }));
             } catch {
-              // malformed JSON - skip
+              terminal = true;
+              update((s) => ({ ...s, status: "error", errorMessage: "The results could not be read. Please try again." }));
             }
             return;
           }
 
           if (name === "error") {
-            setState((s) => ({
+            terminal = true;
+            update((s) => ({
               ...s,
               status: "error",
               errorMessage: "The AI encountered an error. Please try again.",
@@ -115,7 +127,7 @@ export function useSearch() {
 
           // Plain "data:" events carry GPT-4o token chunks.
           if (data) {
-            setState((s) => ({
+            update((s) => ({
               ...s,
               status: "streaming",
               llmText: s.llmText + data.replace(/\\n/g, "\n"),
@@ -138,6 +150,7 @@ export function useSearch() {
 
         while (true) {
           const { done, value } = await reader.read();
+          if (!current()) return;
           if (done) break;
 
           buffer += decoder.decode(value, { stream: true });
@@ -145,24 +158,19 @@ export function useSearch() {
           let boundary = buffer.indexOf("\n\n");
           while (boundary !== -1) {
             processEvent(buffer.slice(0, boundary));
+            if (terminal) { void reader.cancel().catch(() => {}); return; }
             buffer = buffer.slice(boundary + 2);
             boundary = buffer.indexOf("\n\n");
           }
         }
 
-        // Flush the decoder's tail and dispatch any event that ended right at
-        // EOF without a trailing blank line (per the SSE spec).
-        buffer += decoder.decode();
-        if (buffer.length > 0) {
-          processEvent(buffer);
-        }
+        // An unterminated frame is incomplete, even if it resembles a done event.
+        update((s) => ({ ...s, status: "error", errorMessage: "The search was interrupted. Please try again." }));
       } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          // Superseded by a newer search or unmounted — leave state alone.
-          return;
-        }
+        // Only ignore cancellation when this request is no longer current.
+        if (!current()) return;
         console.error(err);
-        setState((s) => ({
+        update((s) => ({
           ...s,
           status: "error",
           errorMessage: "Could not reach the server. Is the backend running?",
@@ -174,6 +182,7 @@ export function useSearch() {
 
   const reset = useCallback(() => {
     abortRef.current?.abort();
+    abortRef.current = null;
     setState(initialState);
   }, []);
 
