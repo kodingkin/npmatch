@@ -38,7 +38,7 @@ export function ErrorState({ message, onReset }: ErrorStateProps) {
       <Card.Content className="flex flex-row items-center justify-between gap-4 py-3 px-5">
         <div className="flex items-center gap-2">
           <span className="text-npm-red text-lg" aria-hidden="true">⚠</span>
-          <p className="font-mono text-sm text-white/40">{message}</p>
+          <p role="alert" className="font-mono text-sm text-white/40">{message}</p>
         </div>
         <Button
           variant="ghost"

@@ -14,6 +14,11 @@ export default function Home() {
   const { state, search, reset } = useSearch();
   const { status, packages, llmText, errorMessage } = state;
   const bottomRef = useRef<HTMLDivElement>(null);
+  const lastSearch = useRef<Parameters<typeof search> | null>(null);
+  const submit: typeof search = (...args) => {
+    lastSearch.current = args;
+    return search(...args);
+  };
 
   useEffect(() => {
     if (!isActive) return;
@@ -26,7 +31,7 @@ export default function Home() {
   const isLoading = status === "loading";
   const isStreaming = status === "streaming";
   const isDone = status === "done";
-  const isActive = isLoading || isStreaming || isDone;
+  const isActive = isLoading || isStreaming || isDone || (status === "error" && packages.length > 0);
 
   const recommendedNames = useMemo(() => {
     if (!isDone || !llmText || packages.length === 0) return new Set<string>();
@@ -84,7 +89,7 @@ export default function Home() {
         </div>
 
         {/* Search form */}
-        <SearchForm onSearch={search} isLoading={isLoading || isStreaming} />
+        <SearchForm onSearch={submit} isLoading={isLoading || isStreaming} />
 
         {/* Results area */}
         {isActive && (
@@ -128,6 +133,7 @@ export default function Home() {
                   </h2>
                   {isStreaming && <Spinner size="sm" color="accent" />}
                 </div>
+                {status === "error" && <p className="text-sm text-white/60">This explanation was interrupted and may be incomplete.</p>}
                 <LlmPanel text={llmText} isStreaming={isStreaming} />
                 <div ref={bottomRef} />
               </section>
@@ -147,7 +153,7 @@ export default function Home() {
         {status === "error" && errorMessage && (
           <div className="flex flex-col gap-4">
             <Separator className="bg-white/5" />
-            <ErrorState message={errorMessage} onReset={reset} />
+            <ErrorState message={errorMessage} onReset={() => { if (lastSearch.current) void search(...lastSearch.current); }} />
           </div>
         )}
 
