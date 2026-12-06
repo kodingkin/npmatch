@@ -27,6 +27,7 @@ case "${1:-}" in
   run)
     cleanup() { compose down --volumes --remove-orphans; }
     trap cleanup EXIT HUP INT TERM
+    start_stores() {
     compose up -d --no-build --pull never postgres qdrant provider
     # Qdrant has no healthcheck in its minimal image; check its actual HTTP endpoint.
     compose run --rm --no-deps --pull never provider python -c 'import time,urllib.request
@@ -36,13 +37,23 @@ for i in range(60):
  except OSError:
   time.sleep(1)
 else: raise SystemExit("Qdrant readiness timed out")'
+    }
+    start_stores
     compose run --rm --pull never seed /app/ingestion/node_modules/.bin/tsx /app/ingestion/src/fixture-seed.ts legacy
     compose run --rm --no-deps --pull never -e INDEX_READER_MODE=legacy backend /app/.venv/bin/python -c 'import asyncio
 from app.search import package_search
 results = asyncio.run(package_search("orbit"))
 assert [(p["name"], p["version"]) for p in results] == [("fixture-orbit", "1.0.0")], results
 print("PASS: legacy search before revision schema exists")'
+    # A separate project guarantees the new-install check starts with empty stores.
+    compose down --volumes --remove-orphans
+    project="npmatch-smoke-$(openssl rand -hex 8)"
+    start_stores
     compose run --rm --pull never seed
+    revision=$(compose exec -T postgres psql -U fixture -d fixture -Atc "SELECT revision FROM index_revisions WHERE state = 'ready'")
+    [ -n "$revision" ] || { echo "Missing ready revision" >&2; exit 1; }
+    [ "$(compose exec -T postgres psql -U fixture -d fixture -Atc 'SELECT count(*) FROM active_index WHERE revision IS NOT NULL')" = 0 ] || { echo "Ingestion unexpectedly selected a revision" >&2; exit 1; }
+    compose run --rm --no-deps --pull never seed /app/ingestion/node_modules/.bin/tsx /app/ingestion/src/select-index.ts "$revision" none
     compose up -d --no-build --pull never backend frontend
     verify() { compose run --rm --no-deps --pull never verify python /fixture/verify.py "$1"; }
     seed() { compose run --rm --no-deps --pull never seed /app/ingestion/node_modules/.bin/tsx /app/ingestion/src/fixture-seed.ts "$1"; }

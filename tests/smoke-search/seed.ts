@@ -83,7 +83,6 @@ async function main() {
   const row = check.rows[0];
   if (row.state !== "ready" || row.count !== 3 || row.manifest.indexedCount !== 3 || row.manifest.source.sha256 !== digest || row.manifest.model !== "text-embedding-3-small" || row.manifest.dimensions !== 1536 || row.manifest.formatVersion !== 1) throw new Error("Unexpected fixture manifest or Postgres count");
   await pool.end();
-  if (phase === "a") await selectIndex(revision, null);
   console.log("Fixture manifest:", corpus.source, revision);
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

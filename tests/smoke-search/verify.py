@@ -56,7 +56,7 @@ def main():
     assert events[2] == ("done", "[DONE]"), events
     with urllib.request.urlopen("http://provider:9000/calls", timeout=5) as response:
         calls = json.load(response)
-        assert calls["chat"] >= 1 and calls["embeddings"] == calls["chat"] + 1
+        assert calls["chat"] >= 1 and calls["embeddings"] == calls["chat"]
     print("Packages:", ", ".join(f"{p['name']}@{p['version']}" for p in packages))
     print("Explanation:", events[1][1])
     print("PASS: ordered packages, explanation and terminal SSE event")

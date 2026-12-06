@@ -47,7 +47,7 @@ docker compose -f docker-compose.yml up -d --build
 curl http://localhost:8000/health
 ```
 
-Compose exposes frontend 3000, backend 8000, PostgreSQL 5432 and Qdrant 6333 on the host. Existing services on those ports conflict. For the runtime versions used by Compose, see the [frontend Dockerfile](frontend/Dockerfile) and [backend Dockerfile](backend/Dockerfile). The health response `{"status":"ok"}` only checks the handler, not dependencies or search.
+Compose exposes frontend 3000, backend 8000, PostgreSQL 5432 and Qdrant 6333 on the host. Existing services on those ports conflict. For the runtime versions used by Compose, see the [frontend Dockerfile](frontend/Dockerfile) and [backend Dockerfile](backend/Dockerfile). The health response `{"status":"ok"}` only checks the handler, not dependencies or search. For a fresh index, follow the [ingestion guide](ingestion/README.md), set `INDEX_READER_MODE=versioned` in `backend/.env`, then recreate the backend with `docker compose -f docker-compose.yml up -d --force-recreate backend`.
 
 ### Host development
 
@@ -67,7 +67,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. See [frontend](frontend/README.md), [backend](backend/README.md), and [ingestion](ingestion/README.md) for service commands. For an optional local index, follow the ingestion guide with disposable local stores and an OpenAI key. Empty stores cannot provide meaningful recommendations.
+Open http://localhost:3000. See [frontend](frontend/README.md), [backend](backend/README.md), and [ingestion](ingestion/README.md) for service commands. To search a fresh local installation, follow the [ingestion guide](ingestion/README.md) to build and select a revision with disposable stores and an OpenAI key. Set `INDEX_READER_MODE=versioned` in `backend/.env` and restart the backend. The default legacy mode serves existing legacy data and cannot search a new revision. Empty stores cannot provide meaningful recommendations.
 
 ## Search API
 
