@@ -2,12 +2,14 @@
 name: Agent task
 about: A small, well-specified task for the coding agent (OpenCode via the Hermes orchestrator)
 title: ""
-labels: ["agent-ready"]
+labels: []
 ---
 
 <!-- Keep it small: one slice, about 300 changed lines or less, 4 files or fewer.
-     Bigger work: split it into several issues. The orchestrator skips issues
-     without an "Acceptance criteria" section. -->
+     Bigger work: split it into several issues.
+     The orchestrator skips issues whose Goal, Acceptance criteria or Test commands
+     are empty or placeholder-only. Add the `agent-ready` label by hand only after
+     every section below is filled in. -->
 
 ## Goal
 <!-- One or two sentences: what should be true after this change, and why. -->
