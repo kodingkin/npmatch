@@ -10,4 +10,4 @@ uv sync --frozen
 make dev
 ```
 
-`GET http://localhost:8000/health` returns `{"status":"ok"}` without checking external dependencies. `make test`, `make lint` and `make bundle` run the existing tests, lint and import check. Search requires a populated index and a working OpenAI key. The [Terraform directory](../infra/terraform/README.md) is an unvalidated reference design, not evidence of the live deployment.
+`GET http://localhost:8000/health` returns `{"status":"ok"}` without checking external dependencies. `make test`, `make lint` and `make bundle` run the existing tests, lint and import check. `make eval` replays the offline retrieval evaluation (lexical, dense and fused) on the frozen labeled fixture with recorded embeddings; see the [evaluation guide](app/evaluation/README.md) for the method, metrics and results. Search requires a populated index and a working OpenAI key. The [Terraform directory](../infra/terraform/README.md) is an unvalidated reference design, not evidence of the live deployment.

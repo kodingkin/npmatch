@@ -12,4 +12,6 @@ lint_fix:
 
 bundle:
 	uv run python -c "import app.main"
-	
+
+eval:
+	uv run python -m app.evaluation.replay
