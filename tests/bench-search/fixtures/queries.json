@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "frozenAt": "2026-01-01T00:00:00.000Z",
+  "queries": [
+    { "id": "Q01", "class": "exact", "text": "http client with retry and timeout", "labels": { "fetchmate": 3, "httplight": 2 } },
+    { "id": "Q02", "class": "exact", "text": "timezone-aware date formatting and parsing", "labels": { "daycrest": 3, "fortnight": 2 } },
+    { "id": "Q03", "class": "exact", "text": "background job queue with retries and schedules", "labels": { "spoolwork": 3, "pipelark": 2 } },
+    { "id": "Q04", "class": "discovery", "text": "store application data with undo history", "labels": { "stateloom": 3, "keepsake": 2 } },
+    { "id": "Q05", "class": "discovery", "text": "record what my app does over time", "labels": { "logspin": 3, "trailmark": 2 } },
+    { "id": "Q06", "class": "discovery", "text": "make my terminal tool nicer", "labels": { "promptdeck": 3, "argsmith": 2 } },
+    { "id": "Q07", "class": "constrained", "text": "accessible widgets with dark mode for an embedded settings page", "labels": { "shimmerui": 3, "glintbox": 2 } },
+    { "id": "Q08", "class": "constrained", "text": "validate API request bodies with detailed errors", "labels": { "schemafold": 3, "assertwall": 2 } },
+    { "id": "Q09", "class": "constrained", "text": "worker pool with backpressure for queued file jobs", "labels": { "pipelark": 3, "spoolwork": 2 } },
+    { "id": "Q10", "class": "ambiguous", "text": "tool to make http requests from node", "labels": { "fetchmate": 3, "httplight": 3 } },
+    { "id": "Q11", "class": "ambiguous", "text": "keep track of application state", "labels": { "stateloom": 3, "keepsake": 3 } },
+    { "id": "Q12", "class": "ambiguous", "text": "send messages between background services", "labels": { "spoolwork": 2, "pipelark": 2, "trailmark": 1 } },
+    { "id": "Q13", "class": "no-fit", "text": "train and deploy vision transformer models on GPU", "labels": {} },
+    { "id": "Q14", "class": "no-fit", "text": "blockchain consensus simulator for local networks", "labels": {} }
+  ]
+}
