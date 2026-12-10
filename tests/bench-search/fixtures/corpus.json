@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "frozenAt": "2026-01-01T00:00:00.000Z",
+  "source": {
+    "identity": "bench-fixture",
+    "observedAt": "2026-01-01T00:00:00.000Z"
+  },
+  "packages": [
+    { "name": "httplight", "description": "Tiny promise-based HTTP client with JSON and retry helpers", "keywords": ["http", "client", "request", "json"], "version": "1.0.0" },
+    { "name": "fetchmate", "description": "Fetch wrapper adding timeouts, retries, and typed responses", "keywords": ["fetch", "http", "retry", "timeout"], "version": "2.3.0" },
+    { "name": "glintbox", "description": "Declarative UI component primitives with theming", "keywords": ["ui", "components", "theming"], "version": "4.1.0" },
+    { "name": "shimmerui", "description": "Lightweight accessible UI widgets with dark mode support", "keywords": ["ui", "widgets", "accessibility"], "version": "3.0.2" },
+    { "name": "stateloom", "description": "Predictable state container with time-travel debugging", "keywords": ["state", "store", "immutable"], "version": "5.2.0" },
+    { "name": "keepsake", "description": "Tiny observable store with selectors and middleware", "keywords": ["state", "store", "observable"], "version": "1.9.0" },
+    { "name": "quibblemock", "description": "Snapshot and spy helpers for unit tests", "keywords": ["testing", "mock", "spy"], "version": "2.0.0" },
+    { "name": "testgirder", "description": "Minimal test runner with parallel workers and fixtures", "keywords": ["testing", "runner", "fixtures"], "version": "0.7.0" },
+    { "name": "promptdeck", "description": "Interactive command-line prompts with validation", "keywords": ["cli", "prompt", "interactive"], "version": "6.0.0" },
+    { "name": "argsmith", "description": "Declarative CLI argument parser with shell completions", "keywords": ["cli", "arguments", "parser"], "version": "8.1.0" },
+    { "name": "daycrest", "description": "Timezone-aware date formatting and parsing", "keywords": ["date", "time", "timezone"], "version": "3.4.0" },
+    { "name": "fortnight", "description": "Human-readable relative durations and countdowns", "keywords": ["date", "duration", "relative-time"], "version": "1.4.1" },
+    { "name": "schemafold", "description": "Composable runtime schema validation with detailed errors", "keywords": ["validation", "schema", "types"], "version": "2.2.0" },
+    { "name": "assertwall", "description": "Assert-first input validation for API boundaries", "keywords": ["validation", "assert", "input"], "version": "1.1.0" },
+    { "name": "spoolwork", "description": "Durable background job queue with retries and schedules", "keywords": ["queue", "jobs", "background"], "version": "4.0.0" },
+    { "name": "pipelark", "description": "Lightweight worker pools with backpressure", "keywords": ["queue", "worker", "concurrency"], "version": "2.5.0" },
+    { "name": "envloft", "description": "Typed environment configuration loading with schema checks", "keywords": ["env", "config", "environment"], "version": "3.1.0" },
+    { "name": "togglecrate", "description": "Feature flag evaluation with local overrides", "keywords": ["flags", "features", "toggle"], "version": "1.6.0" },
+    { "name": "logspin", "description": "Structured JSON logging with rotation and sampling", "keywords": ["logging", "json", "structured"], "version": "2.8.0" },
+    { "name": "trailmark", "description": "Distributed tracing spans with exporter adapters", "keywords": ["tracing", "observability", "spans"], "version": "0.9.0" },
+    { "name": "wirecrest", "description": "HTTP streaming uploads with backpressure", "keywords": ["http", "streaming", "upload"], "version": "1.2.0" },
+    { "name": "loopbuf", "description": "Buffered message relay for background workers", "keywords": ["buffer", "relay", "workers"], "version": "0.5.0" },
+    { "name": "panelbit", "description": "Terminal dashboard widgets with live refresh", "keywords": ["terminal", "dashboard", "widgets"], "version": "1.0.0" },
+    { "name": "knobline", "description": "Runtime settings panel for CLI tools", "keywords": ["settings", "runtime", "cli"], "version": "0.3.0" },
+    { "name": "clockrail", "description": "Cron expression builder and scheduler clock", "keywords": ["cron", "schedule", "time"], "version": "2.0.0" },
+    { "name": "formvale", "description": "Form field validation rules for web apps", "keywords": ["forms", "validation", "fields"], "version": "1.3.0" },
+    { "name": "jobvine", "description": "Scheduled job reminders and digest summaries", "keywords": ["jobs", "schedule", "reminders"], "version": "0.2.0" },
+    { "name": "propcheck", "description": "Component property sanity checks with dev warnings", "keywords": ["props", "components", "checks"], "version": "0.8.0" },
+    { "name": "logdock", "description": "In-app log viewer components with filters", "keywords": ["log", "viewer", "components"], "version": "1.1.0" },
+    { "name": "syncroot", "description": "Persisted state sync for long-lived CLI sessions", "keywords": ["state", "sync", "persistence"], "version": "2.1.0" },
+    { "name": "datebin", "description": "Date range arithmetic and overlap checks", "keywords": ["date", "range", "arithmetic"], "version": "1.0.1" },
+    { "name": "askline", "description": "Single-question CLI prompts with sensible defaults", "keywords": ["cli", "prompt", "question"], "version": "0.4.0" }
+  ]
+}

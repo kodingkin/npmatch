@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16.11-alpine
+    environment:
+      POSTGRES_USER: fixture
+      POSTGRES_PASSWORD: fixture
+      POSTGRES_DB: fixture
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fixture -d fixture"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  qdrant:
+    image: qdrant/qdrant:v1.17.1@sha256:94728574965d17c6485dd361aa3c0818b325b9016dac5ea6afec7b4b2700865f
+  bench:
+    image: npmatch-bench:local
+    build:
+      context: ../..
+      dockerfile: tests/bench-search/Dockerfile
+    environment:
+      DATABASE_CONNECTION_STRING: postgresql://fixture:fixture@postgres:5432/fixture
+      QDRANT_URL: http://qdrant:6333
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      ALL_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      all_proxy: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+networks:
+  default:
+    internal: true
